@@ -2,7 +2,7 @@
 # Используется Render-ом по render.yaml (runtime: docker).
 # Можно собирать локально: `docker build -t plumbing-shop .`
 
-FROM php:8.2-cli-alpine AS php-base
+FROM php:8.4-cli-alpine AS php-base
 
 RUN apk add --no-cache \
         bash git curl unzip \
