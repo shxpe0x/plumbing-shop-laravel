@@ -20,8 +20,8 @@
         </div>
     </div>
     {{-- Нижняя строка: nav-ссылки. При нехватке ширины — горизонтальный скролл, без переноса. --}}
-    <nav class="container-page pb-3 -mt-1" aria-label="Админ-навигация">
-        <ul class="flex gap-x-4 gap-y-2 text-body-sm overflow-x-auto whitespace-nowrap">
+    <nav class="container-page pb-3 -mt-1 overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]" aria-label="Админ-навигация">
+        <ul class="flex flex-nowrap gap-x-4 text-body-sm whitespace-nowrap">
             <li><a href="{{ route('admin.products.index') }}" class="hover:text-accent whitespace-nowrap">Каталог</a></li>
             <li><a href="{{ route('admin.categories.index') }}" class="hover:text-accent whitespace-nowrap">Категории</a></li>
             <li><a href="{{ route('admin.banners.index') }}" class="hover:text-accent whitespace-nowrap">Баннеры</a></li>

@@ -21,6 +21,34 @@ final class FeedbackRequest extends FormRequest
         return true;
     }
 
+    /**
+     * Нормализация телефона перед валидацией для kind=callback: маска вида
+     * «+7 (905) 123-45-67» приходит с разделителями, нам нужны только цифры
+     * с префиксом «+» (для российского формата) или просто 11 цифр (для 8XXXX).
+     */
+    protected function prepareForValidation(): void
+    {
+        if ((string) $this->input('kind') !== 'callback') {
+            return;
+        }
+        $phone = (string) $this->input('phone', '');
+        $digits = preg_replace('/\D/', '', $phone) ?? '';
+        if ($digits === '') {
+            return;
+        }
+        // 11 цифр и начинается с 7 — формат +7XXXXXXXXXX.
+        // 11 цифр и начинается с 8 — оставляем как есть (8XXXXXXXXXX).
+        if (strlen($digits) === 11 && $digits[0] === '7') {
+            $this->merge(['phone' => '+' . $digits]);
+            return;
+        }
+        if (strlen($digits) === 11 && $digits[0] === '8') {
+            $this->merge(['phone' => $digits]);
+            return;
+        }
+        // Иначе оставляем как есть — пусть regex отбракует.
+    }
+
     /** @return array<string, list<string>> */
     public function rules(): array
     {

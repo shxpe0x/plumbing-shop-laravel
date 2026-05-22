@@ -24,7 +24,8 @@
         </div>
         <div>
             <label class="block text-body-sm">Телефон (+7XXXXXXXXXX или 8XXXXXXXXXX)</label>
-            <input name="phone" required value="{{ old('phone') }}" class="input-pill mt-1">
+            <input name="phone" required value="{{ old('phone') }}" class="input-pill mt-1"
+                   type="tel" data-phone-mask placeholder="+7 (___) ___-__-__" maxlength="18" autocomplete="tel">
             @error('phone')<p class="mt-1 text-caption text-danger">{{ $message }}</p>@enderror
         </div>
         <div>

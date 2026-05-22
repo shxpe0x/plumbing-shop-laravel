@@ -1,40 +1,62 @@
+# Render.com blueprint для Plumbing.Shop.
+# Один Web Service (Laravel + PHP 8.2) + один PostgreSQL.
+# Деплой: подключи репозиторий к Render → New → Blueprint.
+#
+# После первого деплоя зайди в Shell сервиса и выполни:
+#   php artisan key:generate --force
+#   php artisan migrate --seed --force
+#   php artisan storage:link
+
 services:
   - type: web
     name: plumbing-shop
     runtime: docker
     plan: free
     region: frankfurt
-    branch: main
     healthCheckPath: /
     envVars:
-      - key: APP_KEY
-        generateValue: true
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
-        value: 'false'
+        value: "false"
       - key: APP_URL
-        value: https://plumbing-shop.onrender.com
+        sync: false               # подставь публичный URL после первого деплоя
+      - key: APP_KEY
+        generateValue: true       # Render сам сгенерирует
       - key: DB_CONNECTION
         value: pgsql
-      - fromDatabase:
+      - key: DB_HOST
+        fromDatabase:
           name: plumbing-shop-db
-          property: connectionString
-        key: DATABASE_URL
-      - key: LOG_CHANNEL
-        value: stderr
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: plumbing-shop-db
+          property: port
+      - key: DB_DATABASE
+        fromDatabase:
+          name: plumbing-shop-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: plumbing-shop-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: plumbing-shop-db
+          property: password
       - key: SESSION_DRIVER
         value: database
       - key: CACHE_STORE
         value: database
       - key: QUEUE_CONNECTION
         value: database
-      - key: MAIL_MAILER
-        value: log
+      - key: LOG_CHANNEL
+        value: errorlog
 
 databases:
   - name: plumbing-shop-db
     plan: free
     region: frankfurt
     databaseName: plumbing_shop
-    user: plumbing
+    user: plumbing_shop

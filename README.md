@@ -1,67 +1,73 @@
-# Plumbing.Shop
+# Plumbing.Shop — интернет-магазин сантехники
 
-Интернет-магазин сантехники на Laravel 11. Property-based тесты, админ-панель, демо-данные.
-
-**Online demo:** TBD (после деплоя на Render → ссылка появится здесь).
+Учебный проект на **Laravel 11 + PHP 8.2 + Tailwind 3**. 14 модулей, 254 теста, демо-данные на 50 товаров с Unsplash CDN.
 
 ## Стек
 
-- Laravel 11, PHP 8.4
-- Tailwind CSS 3 + Vite
-- БД: MySQL 8 / SQLite (локально), PostgreSQL 16 (production на Render)
-- 14 модулей внутри `app/Modules/*` (Auth, Catalog, Cart, Order, AdminPanel, Analytics и др.)
-- 254+ тестов (PHPUnit + property-based через `pestphp/pest-plugin-faker`)
+- **Backend:** Laravel 11, PHP 8.2+
+- **Frontend:** Blade + Tailwind 3, Vite
+- **БД:** SQLite (dev) / PostgreSQL (production на Render)
+- **Тесты:** PHPUnit + eris (property-based), 254 проходят
+- **Дополнительно:** intervention/image (image pipeline), cocur/slugify (URL-slug)
 
-## Локальный запуск
+## Запуск локально
 
-```powershell
+```bash
+git clone https://github.com/shxpe0x/plumbing-shop-laravel.git
+cd plumbing-shop-laravel
+
 composer install
-npm ci
+npm install
 cp .env.example .env
 php artisan key:generate
+
 php artisan migrate:fresh --seed
 npm run build
+
 php -S 127.0.0.1:8765 -t public
+# или
+php artisan serve
 ```
 
-Открой http://127.0.0.1:8765/.
+Открой [http://127.0.0.1:8765](http://127.0.0.1:8765).
 
-### Тестовые аккаунты (пароль: `password`)
+## Тестовые учётки
 
-| Email                       | Роль                |
-|-----------------------------|---------------------|
-| admin@plumbing.local        | Администратор       |
-| manager@plumbing.local      | Контент-менеджер    |
-| customer@plumbing.local     | Покупатель          |
+Пароль для всех — `password`.
+
+| Email | Роль |
+|---|---|
+| `admin@plumbing.local` | Администратор (`/admin`) |
+| `manager@plumbing.local` | Контент-менеджер (`/admin/blog`) |
+| `customer@plumbing.local` | Покупатель (`/account`) |
+
+## Деплой на Render
+
+1. Подключи репозиторий к Render.com → New → Blueprint
+2. Render распознает `render.yaml` и поднимет:
+   - Web service (Docker, PHP 8.2 builtin server)
+   - Postgres (free tier)
+3. После первого деплоя сервис автоматически выполнит миграции и сидинг (через entrypoint.sh)
+
+Готовый URL вида `https://plumbing-shop.onrender.com`.
+
+## Структура
+
+```
+app/Modules/{Catalog,Cart,Order,Account,Auth,Search,Content,Review,Feedback,
+              Notification,Analytics,SEO,Storefront,AdminPanel}
+resources/views/{layouts,partials,catalog,account,admin,...}
+database/{migrations,seeders,factories}
+tests/{Feature,Unit,Properties}
+```
 
 ## Тесты
 
-```powershell
+```bash
 php artisan test
-```
-
-## Деплой на Render.com
-
-1. Зарегистрируйся на https://render.com и подключи свой GitHub-аккаунт.
-2. **New → Blueprint** → выбери репозиторий `plumbing-shop`.
-3. Render прочитает `render.yaml` и автоматически создаст web-сервис + БД Postgres.
-4. Через 5–7 минут сайт будет доступен на `https://plumbing-shop.onrender.com`.
-5. На бесплатном плане Render усыпляет сервер после 15 минут простоя — первый запрос после паузы займёт 30–60 секунд.
-
-Сборка идёт через `Dockerfile` в корне проекта; миграции и сидеры запускаются на старте контейнера.
-
-## Структура проекта
-
-```
-app/Modules/        # 14 функциональных модулей (Catalog, Auth, Cart, Order, …)
-resources/views/    # Blade-шаблоны (storefront + admin)
-resources/css/      # Tailwind entry
-resources/js/       # Vite entry, маски форм
-database/migrations # 28 миграций
-database/seeders    # Демо-данные (категории, товары, пользователи, отзывы)
-tests/              # PHPUnit + property-based тесты
+php artisan test --filter Property    # только property-based
 ```
 
 ## Лицензия
 
-MIT.
+MIT

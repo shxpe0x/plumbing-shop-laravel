@@ -124,6 +124,16 @@ final class AccountController extends Controller
 
     public function updateProfile(Request $request): RedirectResponse
     {
+        // Нормализация телефона: маска «+7 (905) 123-45-67» приходит с разделителями.
+        $rawPhone = (string) $request->input('phone', '');
+        $digits = preg_replace('/\D/', '', $rawPhone) ?? '';
+        if ($digits !== '' && str_starts_with($digits, '8') && strlen($digits) === 11) {
+            $digits = '7' . substr($digits, 1);
+        }
+        if ($digits !== '' && strlen($digits) === 11 && $digits[0] === '7') {
+            $request->merge(['phone' => '+' . $digits]);
+        }
+
         $data = $request->validate([
             'full_name' => ['required', 'string', 'min:2', 'max:100', 'regex:/^[\p{L}\s\-]+$/u'],
             'phone'     => ['required', 'string', 'regex:/^\+7\d{10}$/'],
