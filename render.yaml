@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: plumbing-shop
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    healthCheckPath: /
+    envVars:
+      - key: APP_KEY
+        generateValue: true
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: 'false'
+      - key: APP_URL
+        value: https://plumbing-shop.onrender.com
+      - key: DB_CONNECTION
+        value: pgsql
+      - fromDatabase:
+          name: plumbing-shop-db
+          property: connectionString
+        key: DATABASE_URL
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: MAIL_MAILER
+        value: log
+
+databases:
+  - name: plumbing-shop-db
+    plan: free
+    region: frankfurt
+    databaseName: plumbing_shop
+    user: plumbing
