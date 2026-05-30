@@ -74,7 +74,10 @@ final class SearchController extends Controller
      */
     private function buildQuery(string $q): \Illuminate\Database\Eloquent\Builder
     {
-        $needle = '%'.mb_strtolower($q).'%';
+        // Экранируем спецсимволы LIKE: «%» и «_» иначе превращают любую
+        // строку в шаблон, охватывающий каталог целиком ("100%" → "%100%%").
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($q));
+        $needle  = '%'.$escaped.'%';
 
         return Product::query()
             ->where('is_published', true)

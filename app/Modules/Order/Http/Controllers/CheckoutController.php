@@ -50,9 +50,17 @@ final class CheckoutController extends Controller
                 $request->user()?->id,
             );
         } catch (DomainException $e) {
+            // Cart-empty (Req 6.3) и stock/visibility (Req 4.4 / 5.6 / 13.12)
+            // — оба бизнес-сценария проходят через DomainException. Сообщение
+            // самого исключения уже подходит для UI, поэтому показываем его
+            // как есть (на стороне сервиса оно специально написано на русском).
+            $message = $e->getMessage() === 'Cart is empty'
+                ? 'Корзина пуста. Добавьте товары перед оформлением.'
+                : $e->getMessage();
+
             return back()
                 ->withInput($request->except(['_token']))
-                ->withErrors(['cart' => 'Корзина пуста. Добавьте товары перед оформлением.']);
+                ->withErrors(['cart' => $message]);
         } catch (\Throwable $e) {
             report($e);
             return back()
@@ -79,16 +87,36 @@ final class CheckoutController extends Controller
             );
         }
 
+        // Сохраняем номер заказа в сессии, чтобы гость без user_id мог увидеть
+        // подтверждение (one-shot capability, см. confirm()).
+        session()->put(self::CONFIRM_SESSION_KEY, $order->number);
+
         return redirect()->route('checkout.confirm', ['number' => $order->number])
             ->with('status', 'Заказ оформлен.');
     }
 
-    public function confirm(string $number): View
+    public function confirm(Request $request, string $number): View
     {
         $order = Order::query()->where('number', $number)->firstOrFail();
+
+        // Защита от IDOR на confirm-странице. Доступ имеет:
+        //  - владелец заказа (если был залогинен при оформлении);
+        //  - администратор/контент-менеджер;
+        //  - гость, у которого номер заказа лежит в сессии после place().
+        $user = $request->user();
+        $isOwner = $user !== null && $order->user_id !== null && $user->id === $order->user_id;
+        $isStaff = $user !== null && ($user->isAdministrator() || $user->isContentManager());
+        $isFromSession = session()->get(self::CONFIRM_SESSION_KEY) === $order->number;
+
+        if (! $isOwner && ! $isStaff && ! $isFromSession) {
+            abort(404);
+        }
 
         return view('checkout.confirm', [
             'order' => $order,
         ]);
     }
+
+    /** Ключ сессии для one-shot доступа гостя к confirm-странице. */
+    private const CONFIRM_SESSION_KEY = 'checkout.last_order_number';
 }

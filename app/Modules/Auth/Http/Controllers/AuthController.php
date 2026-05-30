@@ -50,7 +50,25 @@ final class AuthController extends Controller
 
     public function register(RegisterRequest $request): RedirectResponse
     {
-        $user = $this->auth->register($request->validated());
+        // Стандартное успешное сообщение, которое показываем независимо от того,
+        // создан ли новый пользователь, чтобы атакующий не отличал «email занят»
+        // от «всё ок» (no-enumeration, см. Req 7.4 + best practice).
+        $standardMessage = 'Если адрес ещё не зарегистрирован, мы отправили на него ссылку для подтверждения email.';
+
+        // Если пользователь с таким email уже существует — тихо завершаем
+        // обработку. Никакой записи и никакого нового письма.
+        $existing = User::query()->where('email', $request->validated('email'))->first();
+        if ($existing !== null) {
+            return redirect('/login')->with('status', $standardMessage);
+        }
+
+        try {
+            $user = $this->auth->register($request->validated());
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Race condition: между select-ом выше и insert-ом успели создать
+            // запись. Поведение должно быть таким же, как при дубликате.
+            return redirect('/login')->with('status', $standardMessage);
+        }
 
         // Отправляем письмо с подтверждением (Req 7.5).
         $token = $user->authTokens()
@@ -68,8 +86,7 @@ final class AuthController extends Controller
             );
         }
 
-        return redirect('/login')->with('status',
-            'Регистрация выполнена. Проверьте почту: мы отправили ссылку для подтверждения.');
+        return redirect('/login')->with('status', $standardMessage);
     }
 
     public function verifyEmail(Request $request): RedirectResponse

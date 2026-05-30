@@ -49,7 +49,7 @@ final class NotificationDispatcher
         string $target = 'user',
         int $targetId = 0,
     ): Notification {
-        $existing = $this->findSent('email', $template, $target, $targetId);
+        $existing = $this->findSent('email', $template, $target, $targetId, $to);
         if ($existing !== null) {
             return $existing;
         }
@@ -92,7 +92,7 @@ final class NotificationDispatcher
             return null;
         }
 
-        $existing = $this->findSent('sms', $template, $target, $targetId);
+        $existing = $this->findSent('sms', $template, $target, $targetId, $to);
         if ($existing !== null) {
             return $existing;
         }
@@ -114,12 +114,14 @@ final class NotificationDispatcher
         string $template,
         string $target,
         int $targetId,
+        string $to,
     ): ?Notification {
         return Notification::query()
             ->where('kind', $kind)
             ->where('template', $template)
             ->where('target', $target)
             ->where('target_id', $targetId)
+            ->where('to', $to)
             ->where('status', 'sent')
             ->orderBy('id')
             ->first();
@@ -142,6 +144,7 @@ final class NotificationDispatcher
 
         return Notification::query()->create([
             'kind' => $kind,
+            'to' => $to,
             'template' => $template,
             'payload' => $payload,
             'target' => $target,

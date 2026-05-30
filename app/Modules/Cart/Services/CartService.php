@@ -184,14 +184,25 @@ class CartService
      *  - qty валидно → обрезается до min(99, stock).
      *
      * Метод не бросает, если позиция не найдена (no-op).
+     *
+     * Безопасность: позиция ищется ТОЛЬКО среди позиций корзины текущего
+     * пользователя/гостя. Чужой `cart_id` отфильтровывается → 404 не нужен,
+     * операция превращается в no-op. Это защищает от IDOR-атак на API
+     * корзины (см. ревью).
      */
     public function updateQty(int $itemId, int $qty): void
     {
         $this->lastNotice = null;
 
         DB::transaction(function () use ($itemId, $qty): void {
+            $cart = $this->get();
+
             /** @var CartItem|null $item */
-            $item = CartItem::query()->lockForUpdate()->find($itemId);
+            $item = CartItem::query()
+                ->where('cart_id', $cart->id)
+                ->whereKey($itemId)
+                ->lockForUpdate()
+                ->first();
 
             if ($item === null) {
                 return;
@@ -205,13 +216,21 @@ class CartService
 
             /** @var Product|null $product */
             $product = Product::query()->find($item->product_id);
-            $stock = $product !== null ? (int) $product->stock : 0;
+
+            // Если товар сняли с публикации после добавления в корзину,
+            // увеличить qty нельзя — снимаем позицию из корзины.
+            if ($product === null || ! $product->is_published) {
+                $item->delete();
+
+                return;
+            }
+
+            $stock = (int) $product->stock;
             $cap = min(self::MAX_QTY, $stock);
 
             $newQty = $cap > 0 ? min($cap, $qty) : 1;
             if ($newQty < $qty) {
-                $name = $product !== null ? (string) $product->name : '';
-                $this->setCapNotice($name, $newQty, $stock);
+                $this->setCapNotice((string) $product->name, $newQty, $stock);
             }
             $item->qty = $newQty;
             $item->save();
@@ -219,11 +238,17 @@ class CartService
     }
 
     /**
-     * Удалить позицию из корзины (Requirement 5.4). No-op, если уже отсутствует.
+     * Удалить позицию из корзины (Requirement 5.4). No-op, если уже отсутствует
+     * или принадлежит другой корзине (защита от IDOR).
      */
     public function remove(int $itemId): void
     {
-        CartItem::query()->whereKey($itemId)->delete();
+        $cart = $this->get();
+
+        CartItem::query()
+            ->where('cart_id', $cart->id)
+            ->whereKey($itemId)
+            ->delete();
     }
 
     /**

@@ -71,8 +71,30 @@
         {{-- На мобильном (<lg) — пустая средняя колонка (1fr), чтобы лого и иконки оставались по краям. --}}
         <span class="lg:hidden" aria-hidden="true"></span>
 
-        {{-- Колонка 3: Действия (админка/аккаунт, корзина, бургер) --}}
+        {{-- Колонка 3: Действия (поиск, админка/аккаунт, корзина, бургер) --}}
         <div class="flex items-center gap-3 justify-self-end shrink-0">
+            {{-- Поиск в шапке (Req 9.1) — на десктопе виден инпут, на мобильном — иконка. --}}
+            <form action="/search" method="GET" role="search" class="hidden md:flex items-center" data-search-form>
+                <label for="header-search" class="sr-only">Поиск по сайту</label>
+                <div class="relative">
+                    <input id="header-search"
+                           type="search"
+                           name="q"
+                           value="{{ request('q') }}"
+                           minlength="1"
+                           maxlength="100"
+                           placeholder="Поиск товаров…"
+                           autocomplete="off"
+                           class="rounded-pill bg-canvas-soft border-0 pl-10 pr-4 py-2 text-body-sm w-56 lg:w-64 focus:ring-2 focus:ring-accent"
+                           data-search-input>
+                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/>
+                    </svg>
+                    <div class="absolute left-0 right-0 top-full mt-1 bg-canvas border border-ink/10 rounded-2xl shadow-card overflow-hidden hidden z-40"
+                         data-search-suggest>
+                    </div>
+                </div>
+            </form>
             @auth
                 @if ($authUser?->isAdministrator())
                     <a href="{{ route('admin.dashboard') }}"
@@ -165,6 +187,15 @@
     {{-- Мобильное меню --}}
     <div id="mobile-menu" class="lg:hidden hidden border-t border-ink/10 bg-canvas">
         <ul class="container-page py-4 flex flex-col gap-3">
+            <li>
+                <form action="/search" method="GET" role="search" class="flex items-center gap-2 mb-2">
+                    <label for="mobile-search" class="sr-only">Поиск по сайту</label>
+                    <input id="mobile-search" type="search" name="q" value="{{ request('q') }}"
+                           minlength="1" maxlength="100" placeholder="Поиск товаров…"
+                           class="input-pill flex-1">
+                    <button type="submit" class="btn-primary">Найти</button>
+                </form>
+            </li>
             @foreach ($items as $item)
                 @php $isActive = $current === $item['key']; @endphp
                 <li>
@@ -239,6 +270,62 @@
                         }
                     });
                 }
+            }
+
+            // 3. Поиск-саджест в шапке (Req 9.2 — debounce 250мс, ≤10 элементов).
+            var searchForm = document.querySelector('[data-search-form]');
+            if (searchForm) {
+                var input = searchForm.querySelector('[data-search-input]');
+                var panel = searchForm.querySelector('[data-search-suggest]');
+                var timer = null;
+                var lastQ = '';
+
+                var hide = function () { if (panel) panel.classList.add('hidden'); };
+
+                input.addEventListener('input', function () {
+                    var q = input.value.trim();
+                    if (q.length < 2 || q.length > 100 || q === lastQ) {
+                        if (q.length < 2) hide();
+                        return;
+                    }
+                    lastQ = q;
+                    if (timer) clearTimeout(timer);
+                    timer = setTimeout(function () {
+                        fetch('/search/suggest?q=' + encodeURIComponent(q), {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                            credentials: 'same-origin',
+                        })
+                        .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+                        .then(function (json) {
+                            if (! panel) return;
+                            var items = (json && json.items) ? json.items : [];
+                            if (items.length === 0) { hide(); return; }
+                            panel.innerHTML = items.map(function (it) {
+                                var name  = String(it.name || '').replace(/[<>&"]/g, function (c) {
+                                    return { '<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;' }[c];
+                                });
+                                var brand = String(it.brand || '').replace(/[<>&"]/g, function (c) {
+                                    return { '<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;' }[c];
+                                });
+                                var url = String(it.url || '#');
+                                return '<a href="' + url + '" class="block px-4 py-2 text-body-sm hover:bg-canvas-soft border-b border-ink/5 last:border-b-0">'
+                                    + '<span class="font-medium">' + name + '</span>'
+                                    + '<span class="block text-caption text-ink-muted">' + brand + '</span>'
+                                    + '</a>';
+                            }).join('');
+                            panel.classList.remove('hidden');
+                        })
+                        .catch(function () { hide(); });
+                    }, 250);
+                });
+                document.addEventListener('click', function (e) {
+                    if (! searchForm.contains(e.target)) hide();
+                });
+                input.addEventListener('focus', function () {
+                    if (input.value.trim().length >= 2 && panel && panel.innerHTML.trim() !== '') {
+                        panel.classList.remove('hidden');
+                    }
+                });
             }
         })();
     </script>

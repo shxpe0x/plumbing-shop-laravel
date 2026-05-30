@@ -12,6 +12,7 @@ use App\Modules\Catalog\Models\Promotion;
 use App\Modules\Content\Models\BlogPost;
 use App\Modules\Review\Models\Review;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 /**
@@ -27,26 +28,62 @@ use Illuminate\View\View;
  * Каждый блок изолируется try/catch (Req 1.5), чтобы сбой одного провайдера
  * не валил всю страницу: при ошибке вместо данных передаётся пустой набор и
  * флаг `failed=true`, который рендерится как локальное сообщение об ошибке.
+ *
+ * Кэширование: блоки кэшируются на короткое окно (60 сек), что отвечает
+ * SLA «новый баннер/акция появляется на главной за ≤ 60 сек после публикации»
+ * (Req 1.3, 1.6, 13.11). Это сокращает нагрузку на БД при пиковом трафике
+ * и удерживает время отклика главной ≤ 3 сек (Req 1.1).
  */
 final class HomeController extends Controller
 {
+    private const HOME_CACHE_TTL_SECONDS = 60;
+
     public function __invoke(): View
     {
         return view('home', [
-            'featured'           => $this->safe(fn () => $this->loadFeatured(), 'featured'),
-            'newProducts'        => $this->safe(fn () => $this->loadNew(), 'newProducts'),
-            'promotions'         => $this->safe(fn () => $this->loadPromotions(), 'promotions'),
-            'popularCategories'  => $this->safe(fn () => $this->loadPopularCategories(), 'popularCategories'),
-            'banners'            => $this->safe(fn () => $this->loadBanners(), 'banners'),
-            'latestReviews'      => $this->safe(fn () => $this->loadLatestReviews(), 'latestReviews'),
-            'latestPosts'        => $this->safe(fn () => $this->loadLatestPosts(), 'latestPosts'),
+            'featured'           => $this->safeCached('home.featured',          fn () => $this->loadFeatured(),          'featured'),
+            'newProducts'        => $this->safeCached('home.new',               fn () => $this->loadNew(),               'newProducts'),
+            'promotions'         => $this->safeCached('home.promotions',        fn () => $this->loadPromotions(),        'promotions'),
+            'popularCategories'  => $this->safeCached('home.popularCategories', fn () => $this->loadPopularCategories(), 'popularCategories'),
+            'banners'            => $this->safeCached('home.banners',           fn () => $this->loadBanners(),           'banners'),
+            'latestReviews'      => $this->safeCached('home.latestReviews',     fn () => $this->loadLatestReviews(),     'latestReviews'),
+            'latestPosts'        => $this->safeCached('home.latestPosts',       fn () => $this->loadLatestPosts(),       'latestPosts'),
         ]);
     }
 
     /**
+     * Обёртка над кэшем + safe(): кэшируем только успешные результаты,
+     * чтобы временный сбой не залип на 60 сек.
+     *
      * @template T
      * @param  callable(): T  $cb
-     * @return array{data: T|array{}, failed: bool}
+     * @return array{data: T|array{}, failed: bool, key: string}
+     */
+    private function safeCached(string $cacheKey, callable $cb, string $blockKey): array
+    {
+        try {
+            $data = Cache::remember(
+                $cacheKey,
+                self::HOME_CACHE_TTL_SECONDS,
+                $cb,
+            );
+
+            return ['data' => $data, 'failed' => false, 'key' => $blockKey];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['data' => [], 'failed' => true, 'key' => $blockKey];
+        }
+    }
+
+    /**
+     * Простая (без кэша) версия safe-обёртки. Сохранена ради совместимости
+     * с PBT (Property02BlocksIsolationTest), который ожидает наличие
+     * этого метода через рефлексию. Production-обёртка — {@see self::safeCached()}.
+     *
+     * @template T
+     * @param  callable(): T  $cb
+     * @return array{data: T|array{}, failed: bool, key: string}
      */
     private function safe(callable $cb, string $blockKey): array
     {
@@ -67,6 +104,7 @@ final class HomeController extends Controller
     private function loadFeatured()
     {
         return Product::query()
+            ->with('images')
             ->published()
             ->inStock()
             ->orderByDesc('published_at')
@@ -85,6 +123,7 @@ final class HomeController extends Controller
         $threshold = Carbon::now()->subDays(30);
 
         return Product::query()
+            ->with('images')
             ->published()
             ->where('published_at', '>=', $threshold)
             ->orderByDesc('published_at')

@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 /**
  * RegisterRequest — валидация формы регистрации (Req 7.1, 7.2, 7.3, 7.4).
@@ -16,6 +14,10 @@ use Illuminate\Validation\Rules\Password;
  *  - confirm пароля;
  *  - ФИО     (2..150);
  *  - телефон (10..15 цифр, опц. «+»).
+ *
+ * Уникальность email НЕ проверяется на уровне FormRequest, чтобы не
+ * раскрывать факт существования аккаунта (account-enumeration). Дубликат
+ * ловится контроллером и возвращает тот же UX, что и успешная регистрация.
  */
 final class RegisterRequest extends FormRequest
 {
@@ -44,8 +46,13 @@ final class RegisterRequest extends FormRequest
      */
     public function rules(): array
     {
+        // ВАЖНО: правило `unique` намеренно НЕ применяем здесь, чтобы
+        // не раскрывать существование email-а атакующему (no-enumeration,
+        // см. Req 7.4 + best-practice). Дубликат обрабатывается в контроллере:
+        // ответ тот же, что при успехе, но новый пользователь не создаётся
+        // (фактическая дедупликация — на UNIQUE-индексе таблицы users.email).
         return [
-            'email'                 => ['required', 'email:rfc', 'min:5', 'max:254', Rule::unique('users', 'email')],
+            'email'                 => ['required', 'email:rfc', 'min:5', 'max:254'],
             'password'              => [
                 'required',
                 'string',
@@ -68,7 +75,6 @@ final class RegisterRequest extends FormRequest
             'email.email'    => 'Введите корректный email.',
             'email.min'      => 'Email должен содержать не менее :min символов.',
             'email.max'      => 'Email должен содержать не более :max символов.',
-            'email.unique'   => 'Этот email уже используется.',
 
             'password.required'  => 'Укажите пароль.',
             'password.min'       => 'Пароль должен содержать не менее :min символов.',

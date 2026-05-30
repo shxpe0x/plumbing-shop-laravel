@@ -48,6 +48,14 @@ class User extends Authenticatable
     public const STATUS_DEACTIVATED = 'deactivated';
 
     /**
+     * Поля, разрешённые для mass-assignment.
+     *
+     * ВАЖНО: `role` и `status` намеренно ИСКЛЮЧЕНЫ. Их меняет только
+     * {@see \App\Modules\Auth\Services\RoleService} / {@see \App\Modules\Auth\Services\AuthService}
+     * через прямую запись в свойство модели. Это снимает риск
+     * privilege-escalation через `User::create($request->all())`
+     * или `$user->fill($request->all())` (mass assignment).
+     *
      * @var array<int, string>
      */
     protected $fillable = [
@@ -55,8 +63,6 @@ class User extends Authenticatable
         'email',
         'password',
         'phone',
-        'role',
-        'status',
         'email_verified_at',
         'subscribed_to_news',
         'address',

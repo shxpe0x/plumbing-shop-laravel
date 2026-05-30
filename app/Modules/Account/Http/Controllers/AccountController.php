@@ -10,6 +10,7 @@ use App\Modules\Order\Models\Order;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -137,7 +138,12 @@ final class AccountController extends Controller
         $data = $request->validate([
             'full_name' => ['required', 'string', 'min:2', 'max:100', 'regex:/^[\p{L}\s\-]+$/u'],
             'phone'     => ['required', 'string', 'regex:/^\+7\d{10}$/'],
-            'email'     => ['required', 'email:rfc', 'max:254'],
+            'email'     => [
+                'required',
+                'email:rfc',
+                'max:254',
+                Rule::unique('users', 'email')->ignore($request->user()->id),
+            ],
             'address'   => ['required', 'string', 'min:10', 'max:500'],
             'subscribed_to_news' => ['nullable', 'boolean'],
             'birthday'           => ['nullable', 'date', 'before:today'],
@@ -148,6 +154,7 @@ final class AccountController extends Controller
             'full_name.regex'    => 'ФИО должно содержать только буквы, пробелы и дефисы.',
             'phone.regex'        => 'Телефон в формате +7XXXXXXXXXX.',
             'email.email'        => 'Введите корректный email.',
+            'email.unique'       => 'Этот email уже используется другой учётной записью.',
             'address.min'        => 'Адрес должен содержать не менее :min символов.',
             'birthday.before'    => 'Дата рождения должна быть в прошлом.',
         ]);

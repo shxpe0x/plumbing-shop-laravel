@@ -70,6 +70,13 @@ final class AdminUserController extends Controller
 
         $user = User::query()->findOrFail($id);
 
+        // Запрет downgrade самого себя — даже не последнего админа.
+        // Иначе действующий администратор может случайно лишить себя доступа
+        // к админ-панели (особенно во время разработки).
+        if ($request->user()->id === $user->id && $data['role'] !== \App\Models\User::ROLE_ADMINISTRATOR) {
+            return back()->with('error', 'Нельзя понизить собственную роль через админ-панель.');
+        }
+
         try {
             $this->roles->assignRole($user, $data['role']);
         } catch (DomainException $e) {

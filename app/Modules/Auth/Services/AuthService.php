@@ -33,15 +33,19 @@ class AuthService
     public function register(array $data): User
     {
         return DB::transaction(function () use ($data): User {
+            // role/status намеренно НЕ в `$fillable` (см. User::$fillable),
+            // поэтому проставляем их явно через свойства, а не через mass-assign.
             /** @var User $user */
-            $user = User::create([
+            $user = new User();
+            $user->fill([
                 'email' => $data['email'],
                 'password' => Hash::make($data['password']),
                 'full_name' => $data['full_name'],
                 'phone' => $data['phone'] ?? null,
-                'role' => User::ROLE_CUSTOMER,
-                'status' => User::STATUS_PENDING,
             ]);
+            $user->role = User::ROLE_CUSTOMER;
+            $user->status = User::STATUS_PENDING;
+            $user->save();
 
             $this->issueToken($user, AuthToken::KIND_EMAIL_VERIFY, minutes: 24 * 60);
 
@@ -53,6 +57,10 @@ class AuthService
      * Consume an email-verification token. Marks the user `active` and stamps email_verified_at.
      *
      * Returns true on success; false if token is missing, expired, or already used (Requirement 7.9).
+     * Деактивированные учётные записи (status=deactivated) не реактивируются:
+     * токен помечается использованным, статус остаётся `deactivated`, метод
+     * возвращает `false`, чтобы контроллер показал нейтральное сообщение
+     * «Ссылка недействительна» (без раскрытия деталей).
      */
     public function confirmEmail(string $token): bool
     {
@@ -72,6 +80,13 @@ class AuthService
             $authToken->save();
 
             $user = $authToken->user;
+
+            // Деактивированную учётную запись подтверждение email не оживляет
+            // (Req 18.6): сам токен израсходован, но статус не меняем.
+            if ($user->isDeactivated()) {
+                return false;
+            }
+
             $user->email_verified_at = now();
             $user->status = User::STATUS_ACTIVE;
             $user->save();
@@ -89,16 +104,20 @@ class AuthService
      * was wrong.
      *
      * Deactivated accounts cannot log in (Requirement 18.6).
+     * Pending accounts (email not yet verified) cannot log in (Requirement 7.5):
+     * single message «Подтвердите email» возвращается отдельным флагом, чтобы
+     * контроллер мог показать соответствующее уведомление без раскрытия
+     * существования учётной записи.
      */
     public function login(string $email, string $password, string $ip): User|false
     {
         $ok = Auth::attempt(['email' => $email, 'password' => $password]);
 
-        // Refuse login for deactivated accounts — even if creds match.
+        // Refuse login for deactivated/pending accounts — even if creds match.
         if ($ok) {
             /** @var User $user */
             $user = Auth::user();
-            if ($user->isDeactivated()) {
+            if ($user->isDeactivated() || $user->isPending()) {
                 Auth::logout();
                 $ok = false;
             }

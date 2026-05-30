@@ -17,12 +17,26 @@ class OrderFactory extends Factory
     protected $model = Order::class;
 
     /**
+     * Statefull counter, чтобы при массовой генерации заказов в один день
+     * не натыкаться на коллизию UNIQUE-индекса `orders.number`. Production-код
+     * использует {@see Order::generateNumber()} (mt_rand 6 цифр) с retry —
+     * этого хватает на реальный трафик; в тестах же мы делаем сотни заказов
+     * подряд в одну дату, и счётчик гарантирует строгую уникальность.
+     */
+    private static int $sequenceCounter = 0;
+
+    /**
      * @return array<string, mixed>
      */
     public function definition(): array
     {
+        // Inline-уникальный номер в формате YYYYMMDD-NNNNNN.
+        // Счётчик инкрементируется на каждый вызов и достигает 999_999.
+        self::$sequenceCounter = (self::$sequenceCounter + 1) % 1_000_000;
+        $number = sprintf('%s-%06d', Carbon::now()->format('Ymd'), self::$sequenceCounter);
+
         return [
-            'number'         => Order::generateNumber(Carbon::now()),
+            'number'         => $number,
             'user_id'        => User::factory(),
             'full_name'      => fake()->name(),
             'email'          => fake()->safeEmail(),

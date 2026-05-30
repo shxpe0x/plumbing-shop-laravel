@@ -34,7 +34,7 @@ final class AdminOrderController extends Controller
 
     public function index(Request $request): View
     {
-        $q = Order::query();
+        $q = Order::query()->with(['user']);
 
         if ($status = $request->query('status')) {
             $q->whereIn('status', is_array($status) ? $status : [$status]);

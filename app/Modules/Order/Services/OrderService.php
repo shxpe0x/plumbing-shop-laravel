@@ -102,21 +102,48 @@ class OrderService
                 throw new DomainException('Cart is empty');
             }
 
-            // Создаём Order. Номер генерируется retry-циклом, чтобы
-            // конфликт UNIQUE(number) не валил всю транзакцию.
-            $order = $this->createOrderWithUniqueNumber($data, $userId);
-
-            $subtotal = '0.00';
+            // Загружаем товары с pessimistic lock, чтобы между проверкой stock
+            // и списанием никто другой не оформил тот же товар (Req 4.4 / 5.6 +
+            // консистентность ассортимента под нагрузкой).
             $productIds = $items->pluck('product_id')->all();
 
             /** @var \Illuminate\Support\Collection<int, Product> $products */
             $products = Product::query()
                 ->whereIn('id', $productIds)
+                ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
+            // Pre-flight: убеждаемся, что все товары существуют, опубликованы
+            // и stock покрывает запрошенное qty. Если нет — отказ, корзина и
+            // склад не меняются.
             foreach ($items as $item) {
-                /** @var CartItem $item */
+                /** @var \App\Modules\Cart\Models\CartItem $item */
+                $product = $products->get($item->product_id);
+                if ($product === null || ! $product->is_published) {
+                    throw new DomainException(sprintf(
+                        'Товар (id=%d) недоступен для покупки.',
+                        $item->product_id,
+                    ));
+                }
+
+                if ((int) $product->stock < (int) $item->qty) {
+                    throw new DomainException(sprintf(
+                        'Товара «%s» недостаточно на складе. Доступно: %d.',
+                        (string) $product->name,
+                        (int) $product->stock,
+                    ));
+                }
+            }
+
+            // Создаём Order. Номер генерируется retry-циклом, чтобы
+            // конфликт UNIQUE(number) не валил всю транзакцию.
+            $order = $this->createOrderWithUniqueNumber($data, $userId);
+
+            $subtotal = '0.00';
+
+            foreach ($items as $item) {
+                /** @var \App\Modules\Cart\Models\CartItem $item */
                 $product = $products->get($item->product_id);
 
                 // Snapshot полей name/sku берётся из текущего состояния
@@ -138,6 +165,12 @@ class OrderService
                     'qty'           => $item->qty,
                     'line_total'    => $lineTotal,
                 ]);
+
+                // Списываем stock атомарно с созданием order_item.
+                if ($product !== null) {
+                    $product->stock = (int) $product->stock - (int) $item->qty;
+                    $product->save();
+                }
             }
 
             // Сейчас стоимость доставки/скидок в общую сумму не входит
