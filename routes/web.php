@@ -42,9 +42,22 @@ Route::get('/catalog/{slug}', [CatalogController::class, 'index'])->name('catalo
 // Карточка товара (Req 4.1–4.7)
 Route::get('/product/{slug}', [ProductController::class, 'show'])->name('catalog.product');
 
+// Скрытая техническая страница (только локально). Нет ссылок в UI,
+// noindex/nofollow + Disallow в robots.txt. Регистрируется только при
+// APP_ENV=local, чтобы не утечь в прод.
+if (app()->environment('local')) {
+    Route::get('/__dev/overview', static function () {
+        return response()
+            ->view('dev.overview')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
+    })->name('dev.overview');
+}
+
 // Поиск (Req 9.1–9.6)
 Route::get('/search', [SearchController::class, 'results'])->name('search.results');
-Route::get('/search/suggest', [SearchController::class, 'suggest'])->name('search.suggest');
+Route::get('/search/suggest', [SearchController::class, 'suggest'])
+    ->name('search.suggest')
+    ->middleware('throttle:public-search');
 
 // Информационные страницы (Req 11.1–11.6)
 Route::get('/about', [StaticPagesController::class, 'about'])->name('static.about');
@@ -65,7 +78,9 @@ Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store
 
 // Обратная связь (Req 10.1–10.8, 11.4)
 Route::get('/callback', [FeedbackController::class, 'showCallback'])->name('feedback.callback');
-Route::post('/feedback', [FeedbackController::class, 'submit'])->name('feedback.contact');
+Route::post('/feedback', [FeedbackController::class, 'submit'])
+    ->name('feedback.contact')
+    ->middleware('throttle:feedback');
 
 // Корзина (Req 5.1–5.8)
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
@@ -88,22 +103,26 @@ Route::get('/checkout/confirm/{number}', [CheckoutController::class, 'confirm'])
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/register', [AuthController::class, 'showRegister'])->name('auth.register.show');
-    Route::post('/register', [AuthController::class, 'register'])->name('auth.register');
+    Route::post('/register', [AuthController::class, 'register'])
+        ->name('auth.register')
+        ->middleware('throttle:register');
 
     Route::get('/login', [AuthController::class, 'showLogin'])->name('auth.login.show');
     Route::post('/login', [AuthController::class, 'login'])
         ->name('auth.login')
-        ->middleware('throttle:10,1');
+        ->middleware('throttle:login-form');
 
     Route::get('/password/forgot', [AuthController::class, 'showPasswordResetRequest'])
         ->name('auth.password.request.show');
     Route::post('/password/forgot', [AuthController::class, 'requestPasswordReset'])
-        ->name('auth.password.request');
+        ->name('auth.password.request')
+        ->middleware('throttle:password-reset-request');
 
     Route::get('/password/reset', [AuthController::class, 'showPasswordResetForm'])
         ->name('auth.password.reset.show');
     Route::post('/password/reset', [AuthController::class, 'confirmPasswordReset'])
-        ->name('auth.password.reset');
+        ->name('auth.password.reset')
+        ->middleware('throttle:password-reset-confirm');
 
     Route::get('/email/verify', [AuthController::class, 'verifyEmail'])->name('auth.email.verify');
 });
@@ -264,6 +283,7 @@ Route::get('/robots.txt', function () {
         ."Disallow: /cart\n"
         ."Disallow: /checkout\n"
         ."Disallow: /search\n"
+        ."Disallow: /__dev\n"
         ."Allow: /\n"
         ."\n"
         ."Sitemap: {$sitemapUrl}\n";
