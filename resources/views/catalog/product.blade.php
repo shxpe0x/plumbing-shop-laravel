@@ -27,7 +27,8 @@
                 <img src="{{ $firstUrl }}"
                      alt="{{ mb_substr($product->name, 0, 125) }}" class="object-cover w-full h-full">
             @else
-                <span>Фото товара</span>
+                <img src="{{ asset('images/no-image.jpg') }}"
+                     alt="{{ mb_substr($product->name, 0, 125) }}" class="object-cover w-full h-full">
             @endif
         </div>
 

@@ -13,9 +13,12 @@
             </p>
             <a href="/catalog" class="btn-primary mt-8">Перейти в каталог</a>
         </div>
-        <div class="aspect-[4/3] rounded-2xl bg-canvas border border-ink/10 overflow-hidden grid place-items-center text-ink-muted">
-            <img src="https://images.unsplash.com/photo-1620626011761-996317b8d101?w=1200"
-                 alt="Современная сантехника" class="w-full h-full object-cover" loading="eager">
+        <div class="aspect-[4/3] rounded-2xl bg-canvas border border-ink/10 overflow-hidden">
+            <img src="{{ asset('images/hero.jpg') }}"
+                 alt="Сантехника от проверенных брендов"
+                 class="w-full h-full object-cover"
+                 loading="eager"
+                 decoding="async">
         </div>
     </div>
 </section>
@@ -66,9 +69,12 @@
                     <a href="/product/{{ $p->slug }}">
                         @if ($imgUrl)
                             <img src="{{ $imgUrl }}" alt="{{ \Illuminate\Support\Str::limit($p->name, 125) }}"
-                                 class="aspect-square w-full object-cover rounded-xl mb-3" loading="lazy">
+                                 class="aspect-square w-full object-cover rounded-xl mb-3"
+                                 loading="lazy"
+                                 decoding="async"
+                                 sizes="(max-width: 768px) 50vw, 25vw">
                         @else
-                            <div class="aspect-square rounded-xl bg-canvas-soft mb-3"></div>
+                            <img src="{{ asset('images/no-image.jpg') }}" alt="{{ \Illuminate\Support\Str::limit($p->name, 125) }}" class="aspect-square w-full object-cover rounded-xl mb-3" loading="lazy" decoding="async">
                         @endif
                         <p class="font-semibold text-body-sm truncate">{{ $p->name }}</p>
                         <p class="mt-1 text-body-sm text-ink-muted">{{ $p->brand }}</p>
@@ -105,9 +111,12 @@
                     <a href="/product/{{ $p->slug }}">
                         @if ($imgUrl)
                             <img src="{{ $imgUrl }}" alt="{{ \Illuminate\Support\Str::limit($p->name, 125) }}"
-                                 class="aspect-square w-full object-cover rounded-xl mb-3" loading="lazy">
+                                 class="aspect-square w-full object-cover rounded-xl mb-3"
+                                 loading="lazy"
+                                 decoding="async"
+                                 sizes="(max-width: 768px) 50vw, 25vw">
                         @else
-                            <div class="aspect-square rounded-xl bg-canvas-soft mb-3"></div>
+                            <img src="{{ asset('images/no-image.jpg') }}" alt="{{ \Illuminate\Support\Str::limit($p->name, 125) }}" class="aspect-square w-full object-cover rounded-xl mb-3" loading="lazy" decoding="async">
                         @endif
                         <p class="font-semibold text-body-sm truncate">{{ $p->name }}</p>
                         <p class="mt-1 text-body-sm text-ink-muted">{{ $p->brand }}</p>
@@ -117,8 +126,7 @@
             @endforeach
         </ul>
     </section>
-@elseif ($news['failed'] ?? false)
-    <section class="container-page py-6 text-body-sm text-amber-900 bg-amber-50 rounded-2xl">
+@elseif ($news['failed'] ?? false)    <section class="container-page py-6 text-body-sm text-amber-900 bg-amber-50 rounded-2xl">
         Не удалось загрузить блок «Новинки».
     </section>
 @endif

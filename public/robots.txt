@@ -1,2 +1,10 @@
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /account
+Disallow: /cart
+Disallow: /checkout
+Disallow: /search
+Disallow: /__dev
+Allow: /
+
+Sitemap: /sitemap.xml

@@ -141,9 +141,9 @@
                                     <img src="{{ $imgUrl }}" alt="{{ \Illuminate\Support\Str::limit($p->name, 125) }}"
                                          class="aspect-square w-full object-cover rounded-xl mb-3" loading="lazy">
                                 @else
-                                    <div class="aspect-square rounded-xl bg-canvas-soft grid place-items-center text-ink-muted text-caption mb-3">
-                                        {{ \Illuminate\Support\Str::limit($p->name, 30) }}
-                                    </div>
+                                    <img src="{{ asset('images/no-image.jpg') }}"
+                                         alt="{{ \Illuminate\Support\Str::limit($p->name, 125) }}"
+                                         class="aspect-square w-full object-cover rounded-xl mb-3" loading="lazy">
                                 @endif
                                 <p class="font-semibold">{{ $p->name }}</p>
                                 <p class="text-body-sm text-ink-muted mt-1">{{ $p->brand }}</p>

@@ -41,14 +41,25 @@
                         $name      = $product?->name ?? 'Товар';
                         $unitPrice = $item->unit_price_snapshot;
                         $lineTotal = $item->lineTotal();
+                        $img = $product?->images?->first();
+                        $imgUrl = null;
+                        if ($img) {
+                            $path = $img->path ?? '';
+                            $imgUrl = \Illuminate\Support\Str::startsWith($path, ['http://', 'https://'])
+                                ? $path
+                                : asset('storage/'.$path);
+                        }
+                        $imgUrl = $imgUrl ?: asset('images/no-image.jpg');
                     @endphp
                     <li class="flex gap-4 p-4 sm:p-6"
                         data-testid="cart-item"
                         data-item-id="{{ $item->id }}">
-                        <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl bg-canvas-soft border border-ink/10
-                                    grid place-items-center text-ink-muted text-caption">
-                            {{-- Слот под фото товара (Req 4.1) --}}
-                            фото
+                        <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl overflow-hidden bg-canvas-soft border border-ink/10">
+                            <img src="{{ $imgUrl }}"
+                                 alt="{{ \Illuminate\Support\Str::limit($name, 125) }}"
+                                 class="w-full h-full object-cover"
+                                 loading="lazy"
+                                 decoding="async">
                         </div>
 
                         <div class="flex-1 min-w-0">
