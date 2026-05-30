@@ -6,6 +6,8 @@
 /storage/*.key
 /storage/app/public/*
 !/storage/app/public/.gitkeep
+!/storage/app/public/seed
+!/storage/app/public/seed/**
 /vendor
 .env
 .env.backup
@@ -23,3 +25,8 @@ yarn-error.log
 # Local SQLite (dev only — production использует Postgres из render.yaml).
 database/database.sqlite
 database/database.sqlite-journal
+
+# Локальные launcher-скрипты со ссылками на пользовательские пути
+# (C:\Users\<имя>\AppData\Local\...\ngrok.exe). Не для пуша в общий репо.
+/start.bat
+/start-ngrok.bat
